@@ -270,5 +270,31 @@ app.patch('/api/products/:id/stock', async (req, res) => {
 });
 
 
+//TASK H
+// DELETE product (only if not in any order)
+app.delete('/api/products/:id', async (req, res) => {
+  const { id } = req.params;
+  try {
+    const used = await pool.query(
+      'SELECT COUNT(*) FROM order_items WHERE product_id = $1',
+      [id]
+    );
+    if (parseInt(used.rows[0].count) > 0) {
+      return res.status(400).json({
+        error: 'Cannot delete: this product appears in existing orders.',
+      });
+    }
+    const result = await pool.query('DELETE FROM products WHERE id = $1 RETURNING id', [id]);
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+
+
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => console.log('ThreadSync Cloud API running on port ' + PORT));
