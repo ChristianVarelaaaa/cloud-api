@@ -240,5 +240,35 @@ app.get('/api/sync-inventory', async (req, res) => {
   }
 });
 
+// PATCH adjust stock (positive or negative)
+app.patch('/api/products/:id/stock', async (req, res) => {
+  const { id } = req.params;
+  const { adjustment } = req.body;
+  if (typeof adjustment !== 'number') {
+    return res.status(400).json({ error: 'adjustment must be a number' });
+  }
+  try {
+    const current = await pool.query(
+      'SELECT quantity FROM inventory WHERE product_id = $1',
+      [id]
+    );
+    if (current.rowCount === 0) {
+      return res.status(404).json({ error: 'Product not found in inventory' });
+    }
+    const newQty = current.rows[0].quantity + adjustment;
+    if (newQty < 0) {
+      return res.status(400).json({ error: 'Insufficient stock for this adjustment' });
+    }
+    await pool.query(
+      'UPDATE inventory SET quantity = $1 WHERE product_id = $2',
+      [newQty, id]
+    );
+    res.json({ success: true, quantity: newQty });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => console.log('ThreadSync Cloud API running on port ' + PORT));
